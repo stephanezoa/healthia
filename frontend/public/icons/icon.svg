@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="cross" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg)"/>
+  <!-- Cross/plus medical symbol -->
+  <rect x="196" y="96" width="120" height="320" rx="20" fill="url(#cross)" opacity="0.95"/>
+  <rect x="96" y="196" width="320" height="120" rx="20" fill="url(#cross)" opacity="0.95"/>
+  <!-- Heartbeat line accent -->
+  <path d="M80 420 Q110 380 140 420 Q160 445 180 400 Q200 355 220 400 Q240 445 260 410 Q280 375 300 420 Q330 455 360 420 Q390 385 420 420" stroke="rgba(255,255,255,0.25)" stroke-width="6" fill="none" stroke-linecap="round"/>
+</svg>
