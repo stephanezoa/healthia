@@ -1,13 +1,10 @@
 // ─── Main Entry Point ───
 import './css/main.css';
 import { initRouter } from './js/router.js';
+import { initPWA } from './js/pwa.js';
 
-// Register PWA Service Worker
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
+// Init PWA logic
+initPWA();
 
 // Boot
 initRouter();

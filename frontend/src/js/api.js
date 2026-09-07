@@ -1,5 +1,5 @@
 // ─── API Layer — Medicare Frontend ───
-const BASE = 'http://localhost:5000/api/v1';
+const BASE = 'http://localhost:5001/api/v1';
 
 // Token management
 const token = {
@@ -82,6 +82,8 @@ export const auth = {
     apiFetch('/auth/me', { method: 'PUT', body: JSON.stringify(data) }),
   changePassword: (ancien_password, nouveau_password, confirmation) =>
     apiFetch('/auth/password', { method: 'PUT', body: JSON.stringify({ ancien_password, nouveau_password, confirmation }) }),
+  getDashboard: () =>
+    apiFetch('/auth/me/dashboard'),
 };
 
 // ─── DME ───
@@ -143,6 +145,8 @@ export const ia = {
   aideDiagnostic: (symptoms) =>
     apiFetch('/ia/aide-diagnostic', { method: 'POST', body: JSON.stringify({ symptoms }) }),
   analyseConstantes: (patientId) => apiFetch(`/ia/constantes/${patientId}`),
+  resumeDossier: (patientId) =>
+    apiFetch('/ia/resume-dossier', { method: 'POST', body: JSON.stringify({ patient_id: patientId }) }),
 };
 
 // ─── PHARMACIE ───
@@ -176,6 +180,11 @@ export const admin = {
   getLogs: (page = 1) => apiFetch(`/admin/logs?page=${page}`),
   suspendUser: (userId) => apiFetch(`/admin/users/${userId}/suspend`, { method: 'PUT' }),
   activateUser: (userId) => apiFetch(`/admin/users/${userId}/activate`, { method: 'PUT' }),
+};
+
+// ─── NOTIFICATIONS ───
+export const notifApi = {
+  getAll: () => apiFetch('/notifications/'),
 };
 
 export { token };

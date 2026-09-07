@@ -1,7 +1,7 @@
 // ─── Hash Router ───
 import { authState } from './auth.js';
 import { svgIcon } from './utils.js';
-import { notifService, initNotifButton, startNotifSimulator } from './notifications.js';
+import { notifService, initNotifButton } from './notifications.js';
 
 // Lazy page loaders
 const pages = {
@@ -300,7 +300,6 @@ export function initRouter() {
   // Init notification button (after DOM is ready)
   setTimeout(() => {
     initNotifButton();
-    if (authState.isLoggedIn()) startNotifSimulator();
   }, 500);
 
   // Initial navigation

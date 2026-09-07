@@ -22,6 +22,7 @@ export function render() {
       <button class="tab-btn" data-tab="diagnostic">Aide Diagnostic</button>
       <button class="tab-btn" data-tab="alertes">Alertes Actives</button>
       <button class="tab-btn" data-tab="constantes">Analyse Constantes</button>
+      <button class="tab-btn" data-tab="resume">Résumé Dossier</button>
     </div>
 
     <!-- Interactions médicamenteuses -->
@@ -134,6 +135,28 @@ export function render() {
         </div>
         <div id="constantes-analysis">
           ${renderDemoConstantesAnalysis()}
+        </div>
+      </div>
+    </div>
+
+    <!-- Résumé Dossier -->
+    <div id="tab-resume" class="ia-tab-panel hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">${svgIcon('file_text', 16)} Résumé du Dossier Médical</div>
+            <div class="card-subtitle">Génération automatique d'une synthèse par l'IA</div>
+          </div>
+          <div class="flex gap-2">
+            <input type="number" class="form-control" id="resume-patient-id" placeholder="ID Patient" style="width:150px" />
+            <button class="btn btn-primary btn-sm" id="btn-resume-dossier">Générer le résumé</button>
+          </div>
+        </div>
+        <div id="resume-result" style="padding: 24px; min-height: 200px;">
+          <div class="empty-state">
+            ${svgIcon('brain', 32)}
+            <div class="empty-subtitle">Saisissez un ID patient pour générer un résumé</div>
+          </div>
         </div>
       </div>
     </div>
@@ -258,6 +281,12 @@ export function mount() {
   document.getElementById('btn-analyse-const')?.addEventListener('click', () => {
     const pid = document.getElementById('const-patient-id').value;
     if (pid) loadConstantesAnalysis(pid);
+  });
+
+  // Resume Dossier
+  document.getElementById('btn-resume-dossier')?.addEventListener('click', () => {
+    const pid = document.getElementById('resume-patient-id').value;
+    if (pid) loadResumeDossier(pid);
   });
 }
 
@@ -510,5 +539,34 @@ async function loadConstantesAnalysis(patientId) {
     el.innerHTML = renderDemoConstantesAnalysis(); // Use API data when available
   } catch {
     el.innerHTML = renderDemoConstantesAnalysis();
+  }
+}
+
+async function loadResumeDossier(patientId) {
+  const el = document.getElementById('resume-result');
+  el.innerHTML = `<div class="flex items-center gap-3"><div class="spinner"></div> <span>Génération du résumé par l'IA en cours...</span></div>`;
+  
+  try {
+    const data = await iaApi.resumeDossier(patientId);
+    const resumeText = data.resume || data.message || "Aucun résumé n'a pu être généré.";
+    
+    // Very basic markdown parsing for bold and headers
+    const htmlContent = resumeText
+      .replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>')
+      .replace(/## (.*?)\\n/g, '<h3 style="margin-top:16px; margin-bottom:8px; font-weight:bold; color:var(--brand-blue)">$1</h3>')
+      .replace(/\\n/g, '<br/>');
+
+    el.innerHTML = `
+      <div style="line-height: 1.6; font-size: 14px; color: var(--text-color);">
+        ${htmlContent}
+      </div>
+    `;
+  } catch (error) {
+    el.innerHTML = `
+      <div class="alert alert-danger">
+        ${svgIcon('alert_triangle', 16, 'alert-icon')}
+        <div>Impossible de générer le résumé. Assurez-vous que le patient existe.</div>
+      </div>
+    `;
   }
 }

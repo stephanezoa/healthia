@@ -249,8 +249,53 @@ export async function mount() {
 }
 
 async function loadStats(role, userId) {
-  // Demo stats while real endpoints load
-  showDemoStats(role);
+  try {
+    const data = await import('../js/api.js').then(m => m.auth.getDashboard());
+    const dash = data.dashboard || {};
+    
+    const grid = document.getElementById('stat-grid');
+    if (!grid) return;
+    
+    let stats = [];
+    if (role === 'MEDECIN' || role === 'INFIRMIER') {
+      stats = [
+        { label: 'Patients suivis', value: dash.patients_suivis || 0, change: 'Total', up: true, icon: 'users', cls: 'stat-card-blue' },
+        { label: 'RDV aujourd\'hui', value: dash.rdv_aujourd_hui || 0, change: 'Prévus', up: true, icon: 'calendar', cls: 'stat-card-green' },
+      ];
+    } else if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+      stats = [
+        { label: 'Patients total', value: dash.patients_total || 0, change: 'Actifs', up: true, icon: 'heart', cls: 'stat-card-amber' },
+        { label: 'Revenus', value: (dash.revenus_total || 0).toLocaleString() + ' XAF', change: 'Total', up: true, icon: 'dollar', cls: 'stat-card-green' },
+        { label: 'Alertes stock', value: dash.alertes_stock || 0, change: 'À traiter', up: false, icon: 'alert_triangle', cls: 'stat-card-purple' },
+      ];
+    } else if (role === 'PHARMACIEN') {
+      stats = [
+        { label: 'Médicaments', value: dash.medicaments_total || 0, change: 'Total', up: true, icon: 'pill', cls: 'stat-card-blue' },
+        { label: 'Ruptures', value: dash.ruptures || 0, change: 'Urgent', up: false, icon: 'alert_triangle', cls: 'stat-card-purple' },
+        { label: 'Stock Faible', value: dash.stock_faible || 0, change: 'À commander', up: false, icon: 'alert_triangle', cls: 'stat-card-amber' },
+      ];
+    } else { // PATIENT
+      stats = [
+        { label: 'Prochains RDV', value: (dash.prochains_rdv || []).length, change: 'À venir', up: true, icon: 'calendar', cls: 'stat-card-green' },
+      ];
+    }
+    
+    grid.innerHTML = stats.map(s => `
+      <div class="stat-card ${s.cls} stagger">
+        <div class="stat-label">${s.label}</div>
+        <div class="stat-value">${s.value}</div>
+        <div class="stat-change ${s.up ? 'up' : 'down'}">
+          ${svgIcon(s.up ? 'trending_up' : 'alert_triangle', 12)}
+          <span>${s.change}</span>
+        </div>
+        <div class="stat-icon">${svgIcon(s.icon, 52)}</div>
+      </div>
+    `).join('');
+    
+  } catch (e) {
+    console.error('Failed to load dashboard:', e);
+    showDemoStats(role);
+  }
 }
 
 function showDemoStats(role) {

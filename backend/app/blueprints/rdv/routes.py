@@ -12,7 +12,7 @@ from marshmallow import ValidationError
 
 @rdv_bp.route('/create', methods=['POST'])
 @jwt_required()
-@roles_requis(Role.PATIENT, Role.SECRETAIRE)
+@roles_requis(Role.PATIENT, Role.SECRETAIRE, Role.MEDECIN, Role.INFIRMIER, Role.ADMIN, Role.SUPER_ADMIN)
 @log_access(ressource='RDV', action='CREATE')
 def create():
     """Schedule a new appointment.
@@ -155,3 +155,74 @@ def confirm(rdv_id):
         return jsonify({"error": "Erreur lors de la confirmation"}), 400
 
     return jsonify({"status": "success", "appointment": confirmed_rdv.to_dict()}), 200
+
+
+@rdv_bp.route('/today', methods=['GET'])
+@jwt_required()
+@roles_requis(Role.MEDECIN, Role.INFIRMIER, Role.SECRETAIRE, Role.ADMIN, Role.SUPER_ADMIN)
+def rdv_today():
+    """Agenda du jour — RDV planifiés pour aujourd'hui.
+    ---
+    tags:
+      - RDV
+    responses:
+      200:
+        description: Liste des RDV du jour
+    """
+    from datetime import date
+    from app.extensions import db
+    identity = get_jwt_identity()
+    role = identity.get('role')
+    medecin_id = identity.get('id')
+
+    today = date.today()
+    query = RendezVous.query.filter(
+        db.func.date(RendezVous.appointment_date) == today
+    )
+    # Médecin ne voit que son agenda
+    if role == Role.MEDECIN:
+        query = query.filter(RendezVous.medecin_id == medecin_id)
+
+    rdvs = query.order_by(RendezVous.appointment_date).all()
+    return jsonify({
+        'date': today.isoformat(),
+        'total': len(rdvs),
+        'rdv': [r.to_dict() for r in rdvs]
+    }), 200
+
+
+@rdv_bp.route('/list', methods=['GET'])
+@jwt_required()
+@roles_requis(Role.MEDECIN, Role.INFIRMIER, Role.SECRETAIRE, Role.ADMIN, Role.SUPER_ADMIN)
+def list_all_rdv():
+    """Liste paginée de tous les RDV.
+    ---
+    tags:
+      - RDV
+    responses:
+      200:
+        description: Liste paginée
+    """
+    from app.extensions import db
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 20, type=int)
+    statut = request.args.get('statut')
+
+    identity = get_jwt_identity()
+    role = identity.get('role')
+
+    query = RendezVous.query
+    if statut:
+        query = query.filter(RendezVous.statut == statut)
+    if role == Role.MEDECIN:
+        query = query.filter(RendezVous.medecin_id == identity.get('id'))
+
+    pagination = query.order_by(RendezVous.appointment_date.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    return jsonify({
+        'rdv': [r.to_dict() for r in pagination.items],
+        'total': pagination.total,
+        'pages': pagination.pages,
+        'page': page,
+    }), 200

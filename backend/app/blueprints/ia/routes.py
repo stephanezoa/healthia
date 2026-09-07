@@ -91,3 +91,28 @@ def check_constants_trends(patient_id):
     """
     analysis = IaService.analyze_constants_trends(patient_id)
     return jsonify(analysis), 200
+
+@ia_bp.route('/resume-dossier', methods=['POST'])
+@jwt_required()
+@roles_requis(Role.MEDECIN)
+@log_access(ressource='IA', action='RESUME_DOSSIER')
+def generate_resume_dossier():
+    """Génère un résumé médical via IA pour un dossier patient.
+    ---
+    tags:
+      - IA
+    responses:
+      200:
+        description: Success
+    """
+    data = request.get_json() or {}
+    patient_id = data.get('patient_id')
+    
+    if not patient_id:
+        return jsonify({"error": "patient_id manquant"}), 400
+        
+    analysis = IaService.resume_dossier(patient_id)
+    if "error" in analysis:
+        return jsonify(analysis), 400
+        
+    return jsonify(analysis), 200

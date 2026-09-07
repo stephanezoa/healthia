@@ -1,5 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required
+from app.extensions import db
+from app.blueprints.admin.models import Etablissement, Personnel
 from app.blueprints.admin.services import (
     create_etablissement, 
     get_establishments, 
@@ -103,3 +105,133 @@ def view_staff():
     """
     staff = get_staff_list()
     return jsonify(staff), 200
+
+
+# ─── Endpoints manquants ──────────────────────────────────────────────────────
+
+@admin_bp.route('/stats', methods=['GET'])
+@jwt_required()
+@role_required(['admin', 'super_admin'])
+def get_stats():
+    """Statistiques globales de la plateforme.
+    ---
+    tags:
+      - Admin
+    responses:
+      200:
+        description: Statistiques
+    """
+    from app.blueprints.auth.models import User
+    from app.blueprints.dme.models import Patient, Consultation, Prescription
+    from app.blueprints.rdv.models import RendezVous
+
+    stats = {
+        'users': {
+            'total': User.query.count(),
+            'actifs': User.query.filter_by(actif=True).count(),
+            'par_role': {}
+        },
+        'patients': Patient.query.count(),
+        'consultations': Consultation.query.count(),
+        'prescriptions': Prescription.query.count(),
+        'rdv': {},
+        'etablissements': Etablissement.query.count(),
+    }
+
+    # Répartition par rôle
+    from sqlalchemy import func
+    role_counts = db.session.query(User.role, func.count(User.id)).group_by(User.role).all()
+    stats['users']['par_role'] = {r: c for r, c in role_counts}
+
+    # RDV par statut
+    try:
+        rdv_counts = db.session.query(RendezVous.statut, func.count(RendezVous.id)).group_by(RendezVous.statut).all()
+        stats['rdv'] = {s: c for s, c in rdv_counts}
+    except Exception:
+        stats['rdv'] = {}
+
+    return jsonify(stats), 200
+
+
+@admin_bp.route('/logs', methods=['GET'])
+@jwt_required()
+@role_required(['admin', 'super_admin'])
+def get_logs():
+    """Journal d'audit paginé.
+    ---
+    tags:
+      - Admin
+    parameters:
+      - name: page
+        in: query
+        type: integer
+    responses:
+      200:
+        description: Logs paginés
+    """
+    from app.blueprints.auth.models import AuditLog
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 50, type=int)
+
+    pagination = AuditLog.query.order_by(AuditLog.timestamp.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    logs = []
+    for log in pagination.items:
+        logs.append({
+            'id': log.id,
+            'user_id': log.user_id,
+            'patient_id': log.patient_id,
+            'action': log.action,
+            'ressource': log.ressource,
+            'details': log.details,
+            'ip_address': log.ip_address,
+            'timestamp': log.timestamp.isoformat(),
+        })
+
+    return jsonify({
+        'logs': logs,
+        'total': pagination.total,
+        'pages': pagination.pages,
+        'page': page,
+        'per_page': per_page,
+    }), 200
+
+
+@admin_bp.route('/users/<int:user_id>/suspend', methods=['PUT'])
+@jwt_required()
+@role_required(['admin', 'super_admin'])
+def suspend_user(user_id):
+    """Suspendre un compte utilisateur.
+    ---
+    tags:
+      - Admin
+    responses:
+      200:
+        description: Utilisateur suspendu
+    """
+    from app.blueprints.auth.models import User
+    user = User.query.get_or_404(user_id)
+    user.actif = False
+    db.session.commit()
+    return jsonify({'message': f'Utilisateur {user.email} suspendu', 'user': user.to_dict()}), 200
+
+
+@admin_bp.route('/users/<int:user_id>/activate', methods=['PUT'])
+@jwt_required()
+@role_required(['admin', 'super_admin'])
+def activate_user(user_id):
+    """Activer un compte utilisateur suspendu.
+    ---
+    tags:
+      - Admin
+    responses:
+      200:
+        description: Utilisateur activé
+    """
+    from app.blueprints.auth.models import User
+    user = User.query.get_or_404(user_id)
+    user.actif = True
+    db.session.commit()
+    return jsonify({'message': f'Utilisateur {user.email} activé', 'user': user.to_dict()}), 200

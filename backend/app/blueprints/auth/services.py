@@ -141,3 +141,30 @@ class AuthService:
             except Exception:
                 pass
         return TokenBlacklist.query.filter_by(jti=jti).first() is not None
+
+    def register(self, nom: str, prenom: str, email: str, password: str,
+                 role: str = 'patient', telephone: str = None) -> dict:
+        """Inscription d'un nouvel utilisateur."""
+        if User.query.filter_by(email=email.lower()).first():
+            raise ValueError('Un compte avec cet email existe déjà')
+        user = User(
+            nom=nom,
+            prenom=prenom,
+            email=email.lower(),
+            role=role,
+            telephone=telephone,
+        )
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+        tokens = self._generer_tokens(user)
+        return tokens
+
+    def update_profile(self, user_id: int, data: dict) -> dict:
+        """Met à jour le profil de l'utilisateur connecté."""
+        user = User.query.get_or_404(user_id)
+        for field in ('nom', 'prenom', 'telephone', 'specialite'):
+            if field in data and data[field] is not None:
+                setattr(user, field, data[field])
+        db.session.commit()
+        return user.to_dict()

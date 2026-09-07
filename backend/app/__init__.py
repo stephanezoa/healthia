@@ -1,5 +1,6 @@
 import os
 from flask import Flask, jsonify
+from flask_cors import CORS
 from app.config import config_by_name
 from app.extensions import db, jwt, migrate, limiter, init_redis, celery_app
 from flasgger import Swagger
@@ -61,7 +62,6 @@ def create_app(config_name=None):
         from app.blueprints.auth.services import AuthService
         return AuthService().is_token_revoked(jti)
 
-    # Register Blueprints according to M1 specs (prefixes are specified inside blueprints)
     from app.blueprints.auth import auth_bp
     from app.blueprints.carte import carte_bp
     from app.blueprints.dme.routes import dme_bp
@@ -70,15 +70,21 @@ def create_app(config_name=None):
     from app.blueprints.pharmacie.routes import pharmacie_bp
     from app.blueprints.paiement import paiement_bp
     from app.blueprints.admin.routes import admin_bp
+    from app.blueprints.notifications import notifications_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(carte_bp)
     app.register_blueprint(dme_bp)
     app.register_blueprint(rdv_bp)
     app.register_blueprint(ia_bp)
-    app.register_blueprint(pharmacie_bp, url_prefix='/pharmacie')
+    app.register_blueprint(pharmacie_bp, url_prefix='/api/v1/pharmacie')
     app.register_blueprint(paiement_bp)
-    app.register_blueprint(admin_bp, url_prefix='/admin')
+    app.register_blueprint(admin_bp, url_prefix='/api/v1/admin')
+    app.register_blueprint(notifications_bp)
+
+    # CORS — allow frontend dev server
+    CORS(app, resources={r"/api/*": {"origins": ["http://localhost:3000", "http://localhost:5173"]}},
+         supports_credentials=True)
 
     # Global Error Handlers
     @app.errorhandler(404)

@@ -62,3 +62,24 @@ class UpdateCarteSchema(Schema):
     statut          = fields.Str(required=False, validate=validate.OneOf(['ACTIVE', 'REVOQUEE', 'EXPIREE', 'PERDUE']))
     date_expiration = fields.DateTime(required=False)
 
+
+class RegisterSchema(Schema):
+    """Schéma d'inscription publique (rôle patient par défaut)."""
+    nom       = fields.Str(required=True, validate=validate.Length(min=2, max=100))
+    prenom    = fields.Str(required=True, validate=validate.Length(min=2, max=100))
+    email     = fields.Email(required=True)
+    password  = fields.Str(required=True, load_only=True, validate=validate.Length(min=8))
+    telephone = fields.Str(required=False, allow_none=True)
+    role      = fields.Str(load_default='patient',
+                            validate=validate.OneOf(
+                                ['patient', 'medecin', 'infirmier', 'pharmacien', 'admin'],
+                                error='Rôle invalide'
+                            ))
+
+
+class UpdateProfileSchema(Schema):
+    """Schéma de mise à jour du profil connecté."""
+    nom        = fields.Str(required=False, validate=validate.Length(min=2, max=100))
+    prenom     = fields.Str(required=False, validate=validate.Length(min=2, max=100))
+    telephone  = fields.Str(required=False, allow_none=True)
+    specialite = fields.Str(required=False, allow_none=True)

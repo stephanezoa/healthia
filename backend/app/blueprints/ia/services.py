@@ -246,3 +246,88 @@ class IaService:
             "has_alerts": len(alerts) > 0,
             "recommendation": recommendation
         }
+
+    @staticmethod
+    def resume_dossier(patient_id):
+        """
+        Generate a medical summary using AI based on the patient's DME.
+        """
+        import os
+        import requests
+        
+        dossier = Dossier.query.filter_by(patient_id=patient_id).first()
+        if not dossier:
+            return {"error": "Dossier médical introuvable"}
+
+        patient = User.query.get(patient_id)
+        if not patient:
+            return {"error": "Patient introuvable"}
+
+        # Collect data for summary
+        allergies = decrypt_data(dossier.allergies) if dossier.allergies else "Aucune"
+        medical_history = decrypt_data(dossier.medical_history) if dossier.medical_history else "Aucun"
+        
+        consultations = Consultation.query.filter_by(dossier_id=dossier.id).order_by(Consultation.consultation_date.desc()).limit(3).all()
+        constantes = ConstantesVitales.query.filter_by(patient_id=patient_id).order_by(ConstantesVitales.date_mesure.desc()).limit(1).first()
+
+        prompt = f"""
+        Génère un résumé médical professionnel, concis et structuré (en markdown) pour le patient suivant :
+        Nom : {patient.prenom} {patient.nom}
+        Groupe Sanguin: {dossier.blood_type}
+        Allergies: {allergies}
+        Antécédents: {medical_history}
+        
+        Dernières constantes:
+        """
+        
+        if constantes:
+            prompt += f"- Température: {constantes.temperature}°C, Tension: {constantes.tension_arterielle}, Pouls: {constantes.pouls}, SpO2: {constantes.sp_o2}%\n"
+        else:
+            prompt += "Non disponibles.\n"
+            
+        prompt += "\nDernières consultations:\n"
+        for c in consultations:
+            prompt += f"- {c.consultation_date.strftime('%Y-%m-%d')} : Diagnostic: {c.diagnostic}, Notes: {c.notes_cliniques}\n"
+
+        prompt += "\nObjectif : Fournir une synthèse rapide pour un médecin avant une consultation. N'invente pas d'informations."
+
+        api_key = os.environ.get('GOOGLE_API_KEY')
+        if not api_key:
+            return {"error": "Clé API IA non configurée"}
+            
+        try:
+            model = os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash')
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            
+            response = requests.post(
+                url,
+                headers={
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "system_instruction": {
+                        "parts": {
+                            "text": "Tu es un assistant médical IA expert. Tu rédiges des synthèses médicales claires, structurées et professionnelles pour les médecins."
+                        }
+                    },
+                    "contents": [{
+                        "parts": [{"text": prompt}]
+                    }],
+                    "generationConfig": {
+                        "temperature": 0.3
+                    }
+                },
+                timeout=30
+            )
+            response.raise_for_status()
+            result = response.json()
+            resume = result['candidates'][0]['content']['parts'][0]['text']
+            
+            return {
+                "status": "success",
+                "patient_id": patient_id,
+                "resume_markdown": resume
+            }
+        except Exception as e:
+            return {"error": f"Erreur lors de la génération du résumé: {str(e)}"}
+

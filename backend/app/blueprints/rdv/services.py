@@ -10,10 +10,14 @@ class RendezVousService:
     @staticmethod
     def schedule_appointment(patient_id, medecin_id, appointment_date, reason=""):
         """Schedule a new appointment, verifying roles and conflicts."""
-        # Validate patient role
-        patient = User.query.filter_by(id=patient_id, role=Role.PATIENT).first()
-        if not patient:
-            return {"error": "Patient introuvable ou rôle invalide"}
+        from app.blueprints.dme.models import Patient
+
+        # Validate patient — accept User(role=patient) OR Patient record
+        patient_user = User.query.filter_by(id=patient_id).first()
+        patient_record = Patient.query.filter_by(id=patient_id).first()
+
+        if not patient_user and not patient_record:
+            return {"error": "Patient introuvable"}
 
         # Validate doctor role
         medecin = User.query.filter_by(id=medecin_id, role=Role.MEDECIN).first()
@@ -40,8 +44,11 @@ class RendezVousService:
         if conflict:
             return {"error": "Le médecin a déjà un rendez-vous planifié dans cette tranche horaire"}
 
+        # Utilise l'id du User patient si dispo, sinon l'id Patient
+        rdv_patient_id = patient_user.id if patient_user else patient_id
+
         rdv = RendezVous(
-            patient_id=patient_id,
+            patient_id=rdv_patient_id,
             medecin_id=medecin_id,
             appointment_date=appointment_date,
             reason=reason,
@@ -51,12 +58,15 @@ class RendezVousService:
         db.session.add(rdv)
         db.session.commit()
 
-        # Send SMS notification
-        recipient = patient.telephone if patient.telephone else "patient"
-        send_sms_notification(
-            recipient=recipient,
-            message=f"Bonjour, votre RDV est enregistré pour le {appointment_date.strftime('%d/%m/%Y à %H:%M')}."
-        )
+        # Send SMS notification (best-effort)
+        try:
+            if patient_user and patient_user.telephone:
+                send_sms_notification(
+                    recipient=patient_user.telephone,
+                    message=f"Bonjour, votre RDV est enregistré pour le {appointment_date.strftime('%d/%m/%Y à %H:%M')}."
+                )
+        except Exception:
+            pass
 
         return {"status": "success", "appointment": rdv.to_dict()}
 

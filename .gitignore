@@ -1,0 +1,22 @@
+# Backend
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+env.bak/
+venv.bak/
+.env
+backend/.env
+instance/
+backend/instance/
+.DS_Store
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local

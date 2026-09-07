@@ -11,7 +11,7 @@ from marshmallow import ValidationError
 
 @paiement_bp.route('/initier', methods=['POST'])
 @jwt_required()
-@roles_requis(Role.PATIENT)
+@roles_requis(Role.PATIENT, Role.MEDECIN, Role.INFIRMIER, Role.SECRETAIRE, Role.ADMIN, Role.SUPER_ADMIN)
 @log_access(ressource='PAIEMENT', action='INITIATE')
 def initiate_payment():
     """Initiate a Mobile Money payment.
@@ -175,3 +175,77 @@ def get_payment_history(patient_id):
 
     history = PaiementService.get_patient_payments_history(patient_id)
     return jsonify(history), 200
+
+
+@paiement_bp.route('/facture-manuelle', methods=['POST'])
+@jwt_required()
+@roles_requis(Role.MEDECIN, Role.SECRETAIRE, Role.ADMIN, Role.SUPER_ADMIN)
+@log_access(ressource='PAIEMENT', action='MANUAL_INVOICE')
+def create_manual_invoice():
+    """Créer une facture manuelle pour un patient.
+    ---
+    tags:
+      - Paiement
+    responses:
+      201:
+        description: Facture créée
+    """
+    from app.blueprints.paiement.models import Paiement
+    from app.extensions import db
+    data = request.get_json() or {}
+    patient_id = data.get('patient_id')
+    montant = data.get('montant')
+    motif = data.get('motif', 'Consultation médicale')
+
+    if not patient_id or not montant:
+        return jsonify({'error': 'patient_id et montant sont requis'}), 400
+
+    identity = get_jwt_identity()
+    paiement = Paiement(
+        patient_id=patient_id,
+        montant=float(montant),
+        statut='pending',
+        methode='especes',
+        reference=f'FAC-{patient_id}-{identity["id"]}',
+        description=motif,
+    )
+    db.session.add(paiement)
+    db.session.commit()
+
+    return jsonify({
+        'message': 'Facture créée avec succès',
+        'facture_id': paiement.id,
+        'montant': montant,
+        'statut': 'pending',
+    }), 201
+
+
+@paiement_bp.route('/stats', methods=['GET'])
+@jwt_required()
+@roles_requis(Role.ADMIN, Role.SUPER_ADMIN)
+def paiement_stats():
+    """Statistiques de paiements (admin).
+    ---
+    tags:
+      - Paiement
+    responses:
+      200:
+        description: Stats paiements
+    """
+    from app.blueprints.paiement.models import Paiement
+    from app.extensions import db
+    from sqlalchemy import func
+
+    total = db.session.query(func.sum(Paiement.montant)).filter(Paiement.statut == 'success').scalar() or 0
+    count_success = Paiement.query.filter_by(statut='success').count()
+    count_pending = Paiement.query.filter_by(statut='pending').count()
+    count_failed = Paiement.query.filter_by(statut='failed').count()
+
+    return jsonify({
+        'total_encaisse': round(total, 2),
+        'transactions': {
+            'success': count_success,
+            'pending': count_pending,
+            'failed': count_failed,
+        }
+    }), 200

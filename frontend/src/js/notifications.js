@@ -1,31 +1,62 @@
 // ─── Notification System — Tous les rôles ───
 import { svgIcon } from './utils.js';
+import { notifApi } from './api.js';
 
 const STORAGE_KEY = 'medicare_notifications';
 const UNREAD_KEY = 'medicare_notif_unread';
 
-// Demo notifications per role
-const DEMO_NOTIFICATIONS = [
-  { id: 1, type: 'rdv', icon: 'calendar', color: 'var(--brand-blue)', title: 'RDV dans 1 heure', body: 'Rappel : RDV avec Dr. Kouam à 14h30', time: new Date(Date.now() - 3*60000).toISOString(), read: false, link: '#/rdv' },
-  { id: 2, type: 'alerte', icon: 'alert_triangle', color: 'var(--danger)', title: 'Constante anormale', body: 'Patient LEMBA — Pression artérielle élevée (158/98 mmHg)', time: new Date(Date.now() - 15*60000).toISOString(), read: false, link: '#/dme' },
-  { id: 3, type: 'pharmacie', icon: 'pill', color: 'var(--warning)', title: 'Stock bas — Paracétamol 500mg', body: 'Il reste seulement 12 boîtes en stock (seuil: 20)', time: new Date(Date.now() - 45*60000).toISOString(), read: true, link: '#/pharmacie' },
-  { id: 4, type: 'ordonnance', icon: 'folder', color: 'var(--success)', title: 'Ordonnance validée', body: 'L\'ordonnance #ORD-2024-018 a été délivrée à la pharmacie', time: new Date(Date.now() - 2*3600000).toISOString(), read: true, link: '#/dme' },
-  { id: 5, type: 'ia', icon: 'brain', color: 'var(--brand-blue)', title: 'Alerte IA — Interaction détectée', body: 'Interaction médicamenteuse possible entre Warfarine et Aspirine', time: new Date(Date.now() - 6*3600000).toISOString(), read: true, link: '#/ia' },
-  { id: 6, type: 'paiement', icon: 'dollar', color: 'var(--success)', title: 'Paiement reçu', body: 'Paiement de 25 000 XAF reçu via Orange Money — Reçu #PAY-0127', time: new Date(Date.now() - 24*3600000).toISOString(), read: true, link: '#/paiement' },
-];
-
 let notifications = [];
 
 export const notifService = {
-  init() {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try { notifications = JSON.parse(stored); } catch { notifications = [...DEMO_NOTIFICATIONS]; }
-    } else {
-      notifications = [...DEMO_NOTIFICATIONS];
+  async init() {
+    try {
+      const result = await notifApi.getAll();
+      const apiNotifs = result.notifications || [];
+      notifications = apiNotifs.map(n => ({
+        id: n.id,
+        type: n.type,
+        icon: this.getIconForType(n.type),
+        color: this.getColorForType(n.type),
+        title: n.titre,
+        body: n.message,
+        time: n.created_at,
+        read: n.lu,
+        link: n.link || '#/dashboard'
+      }));
       this.save();
+    } catch (e) {
+      console.warn('Failed to load notifications from API, falling back to local storage', e);
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try { notifications = JSON.parse(stored); } catch { notifications = []; }
+      }
     }
     this.updateBadge();
+    
+    // Start polling every 3 minutes
+    setInterval(() => this.init(), 180000);
+  },
+
+  getIconForType(type) {
+    switch (type) {
+      case 'alerte_ia': return 'brain';
+      case 'alerte_dme': return 'alert_triangle';
+      case 'stock_rupture':
+      case 'stock_faible': return 'pill';
+      case 'rappel_rdv': return 'calendar';
+      default: return 'bell';
+    }
+  },
+  
+  getColorForType(type) {
+    switch (type) {
+      case 'alerte_ia': return 'var(--brand-blue)';
+      case 'alerte_dme': return 'var(--danger)';
+      case 'stock_rupture': return 'var(--danger)';
+      case 'stock_faible': return 'var(--warning)';
+      case 'rappel_rdv': return 'var(--success)';
+      default: return 'var(--text-color)';
+    }
   },
 
   save() {
@@ -186,17 +217,4 @@ export function initNotifButton() {
   };
 }
 
-// Simulate periodic notifications (demo)
-export function startNotifSimulator() {
-  const alerts = [
-    { type: 'rdv', icon: 'calendar', color: 'var(--brand-blue)', title: 'Nouveau RDV', body: 'Un patient a réservé un créneau pour demain à 09h00' },
-    { type: 'alerte', icon: 'alert_triangle', color: 'var(--danger)', title: 'Alerte IA', body: 'Interaction médicamenteuse détectée pour le patient MBARGA' },
-    { type: 'pharmacie', icon: 'pill', color: 'var(--warning)', title: 'Stock critique', body: 'Amoxicilline 500mg — stock épuisé dans 2 jours' },
-  ];
-
-  // First notification after 30s (demo)
-  setTimeout(() => {
-    const alert = alerts[Math.floor(Math.random() * alerts.length)];
-    notifService.addNotification(alert);
-  }, 30000);
-}
+// Removed simulator
